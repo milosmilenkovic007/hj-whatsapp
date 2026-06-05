@@ -1,12 +1,16 @@
 <?php
 /**
  * Plugin Name: HJ WhatsApp Tracker
+ * Plugin URI: https://healingjourney.travel
  * Description: Custom WhatsApp floating widget with Zoho CRM tracking before opening chat.
  * Version: 1.0.0
- * Author: Healing Journey
+ * Author: Milos M.
+ * Author URI: https://www.milos.live
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Text Domain: hj-whatsapp-tracker
+ * License: GPL-2.0-or-later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

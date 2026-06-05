@@ -1,0 +1,15 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
+
+# Dependencies
+node_modules/
+vendor/
+
+# Local archives and logs
+*.log
+*.zip
