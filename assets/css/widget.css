@@ -394,3 +394,143 @@
 			padding-left: 20px;
 		}
 	}
+
+.hj-whatsapp-tracker.is-pending {
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.hj-whatsapp-tracker.is-position-left .hj-whatsapp-tracker__popup {
+	left: 0;
+	right: auto;
+}
+
+.hj-whatsapp-tracker.is-position-left .hj-whatsapp-tracker__bubble::before {
+	left: auto;
+	right: -15px;
+	transform: scaleX(-1);
+}
+
+.hj-whatsapp-tracker.is-position-left .hj-whatsapp-tracker__open-chat {
+	align-self: flex-start;
+}
+
+.hj-whatsapp-tracker__optin,
+.hj-whatsapp-tracker__optin-copy {
+	margin: 0 26px 16px;
+	color: #4a4a4a;
+	font-size: 14px;
+	line-height: 1.5;
+	text-align: left;
+}
+
+.hj-whatsapp-tracker__optin {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	cursor: pointer;
+}
+
+.hj-whatsapp-tracker__optin input {
+	margin: 3px 0 0;
+	flex: 0 0 auto;
+}
+
+.hj-whatsapp-tracker__optin-copy {
+	margin-bottom: 12px;
+}
+
+.hj-whatsapp-tracker__open-chat:disabled {
+	opacity: 0.72;
+	cursor: not-allowed;
+}
+
+.hj-whatsapp-tracker.has-notification .hj-whatsapp-tracker__toggle {
+	animation: hj-whatsapp-toggle-pulse 1.8s infinite;
+}
+
+@keyframes hj-whatsapp-toggle-pulse {
+	0% {
+		box-shadow: 1px 6px 24px 0 rgba(7, 94, 84, 0.24), 0 0 0 0 rgba(37, 211, 102, 0.34);
+	}
+
+	70% {
+		box-shadow: 1px 6px 24px 0 rgba(7, 94, 84, 0.24), 0 0 0 14px rgba(37, 211, 102, 0);
+	}
+
+	100% {
+		box-shadow: 1px 6px 24px 0 rgba(7, 94, 84, 0.24), 0 0 0 0 rgba(37, 211, 102, 0);
+	}
+}
+
+.hj-whatsapp-tracker.is-pending {
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.hj-whatsapp-tracker.is-position-left {
+	left: var(--hj-whatsapp-sep, 20px);
+	right: auto;
+}
+
+.hj-whatsapp-tracker.is-position-left .hj-whatsapp-tracker__popup {
+	left: 0;
+	right: auto;
+}
+
+.hj-whatsapp-tracker.is-position-left .hj-whatsapp-tracker__bubble::before {
+	left: auto;
+	right: -15px;
+	transform: scaleX(-1);
+}
+
+.hj-whatsapp-tracker.is-position-left .hj-whatsapp-tracker__open-chat {
+	align-self: flex-start;
+}
+
+.hj-whatsapp-tracker__optin,
+.hj-whatsapp-tracker__optin-copy {
+	margin: 0 26px 16px;
+	color: var(--hj-whatsapp-text, #4a4a4a);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.hj-whatsapp-tracker__optin {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	cursor: pointer;
+}
+
+.hj-whatsapp-tracker__optin input {
+	margin: 3px 0 0;
+	flex: 0 0 auto;
+}
+
+@keyframes hj-whatsapp-toggle-pulse {
+	0% {
+		box-shadow: 1px 6px 24px 0 rgba(7, 94, 84, 0.24), 0 0 0 0 rgba(37, 211, 102, 0.34);
+	}
+
+	70% {
+		box-shadow: 1px 6px 24px 0 rgba(7, 94, 84, 0.24), 0 0 0 14px rgba(37, 211, 102, 0);
+	}
+
+	100% {
+		box-shadow: 1px 6px 24px 0 rgba(7, 94, 84, 0.24), 0 0 0 0 rgba(37, 211, 102, 0);
+	}
+}
+
+.hj-whatsapp-tracker.has-notification .hj-whatsapp-tracker__toggle {
+	animation: hj-whatsapp-toggle-pulse 1.8s infinite;
+}
+
+@media (max-width: 640px) {
+	.hj-whatsapp-tracker__optin,
+	.hj-whatsapp-tracker__optin-copy {
+		margin: 0 20px 12px;
+	}
+}

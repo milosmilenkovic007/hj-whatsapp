@@ -2,27 +2,22 @@
 	'use strict';
 
 	var config = window.hjWhatsappTrackerConfig || {};
-	var widget = document.querySelector('[data-hj-whatsapp-widget]');
 
-	if (!widget || !config.ajaxUrl || !config.nonce || !config.whatsappUrl) {
+	if (!config.ajaxUrl || !config.nonce || !config.whatsappUrl) {
 		return;
 	}
 
-	var toggleButton = widget.querySelector('[data-hj-whatsapp-toggle]');
-	var popup = widget.querySelector('[data-hj-whatsapp-popup]');
-	var closeButton = widget.querySelector('[data-hj-whatsapp-close]');
-	var openButton = widget.querySelector('[data-hj-whatsapp-open]');
-	var isOpen = false;
+	function incrementPageViews() {
+		var nextCount = 1;
 
-	if (!toggleButton || !popup || !closeButton || !openButton) {
-		return;
-	}
+		try {
+			nextCount = parseInt(window.localStorage.getItem('hjWhatsappTrackerPageViews') || '0', 10) + 1;
+			window.localStorage.setItem('hjWhatsappTrackerPageViews', String(nextCount));
+		} catch (error) {
+			nextCount = 1;
+		}
 
-	function setOpen(nextOpen) {
-		isOpen = nextOpen;
-		widget.classList.toggle('is-open', nextOpen);
-		popup.hidden = !nextOpen;
-		toggleButton.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+		return nextCount;
 	}
 
 	function collectUtmParams() {
@@ -116,53 +111,198 @@
 		window.open(targetUrl, '_blank', 'noopener,noreferrer');
 	}
 
-	toggleButton.addEventListener('click', function () {
-		var nextOpen = !isOpen;
-		setOpen(nextOpen);
+	function initWidget() {
+		var widget = document.querySelector('[data-hj-whatsapp-widget]');
+		var toggleButton;
+		var popup;
+		var closeButton;
+		var openButton;
+		var optinInput;
+		var buttonDelay;
+		var autoOpenDelay;
+		var autoOpenPages;
+		var isOpen = false;
+		var pageViews;
 
-		if (nextOpen) {
-			sendTracking('icon_click', collectSourceData());
+		if (!widget || 'true' === widget.dataset.hjWhatsappTrackerBound) {
+			return !!widget;
 		}
-	});
 
-	closeButton.addEventListener('click', function () {
-		setOpen(false);
-	});
+		toggleButton = widget.querySelector('[data-hj-whatsapp-toggle]');
+		popup = widget.querySelector('[data-hj-whatsapp-popup]');
+		closeButton = widget.querySelector('[data-hj-whatsapp-close]');
+		openButton = widget.querySelector('[data-hj-whatsapp-open]');
+		optinInput = widget.querySelector('[data-hj-whatsapp-optin]');
+		buttonDelay = parseInt(config.buttonDelay, 10);
+		autoOpenDelay = parseInt(config.autoOpenDelay, 10);
+		autoOpenPages = parseInt(config.autoOpenPages, 10);
 
-	openButton.addEventListener('click', function (event) {
-		event.preventDefault();
+		if (!toggleButton || !popup || !closeButton || !openButton) {
+			return false;
+		}
 
-		var sourceData = collectSourceData();
-		var pendingWindow = window.open('', '_blank', 'noopener,noreferrer');
+		widget.dataset.hjWhatsappTrackerBound = 'true';
+		pageViews = incrementPageViews();
+		window.hjWhatsappTrackerDebug = {
+			initialized: true,
+			boundAt: Date.now()
+		};
 
-		widget.classList.add('is-loading');
-		openButton.disabled = true;
+		function setOpen(nextOpen) {
+			isOpen = nextOpen;
+			widget.classList.remove('has-notification');
+			widget.classList.toggle('is-open', nextOpen);
+			popup.hidden = !nextOpen;
+			toggleButton.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+		}
 
-		waitForTracking(sourceData).then(function (result) {
-			var targetUrl = config.whatsappUrl;
+		function hasHandledAutoOpen() {
+			try {
+				return '1' === window.sessionStorage.getItem('hjWhatsappTrackerAutoOpenHandled');
+			} catch (error) {
+				return false;
+			}
+		}
 
-			if (result && result.success && result.data && result.data.whatsappUrl) {
-				targetUrl = result.data.whatsappUrl;
+		function markAutoOpenHandled() {
+			try {
+				window.sessionStorage.setItem('hjWhatsappTrackerAutoOpenHandled', '1');
+			} catch (error) {
+				return;
+			}
+		}
+
+		function updateOptinState() {
+			if (!config.optinRequired || !optinInput) {
+				return;
 			}
 
-			openTargetWindow(pendingWindow, targetUrl);
-			widget.classList.remove('is-loading');
-			openButton.disabled = false;
+			openButton.disabled = !optinInput.checked;
+		}
+
+		function revealWidget() {
+			widget.classList.remove('is-pending');
+		}
+
+		function scheduleVisibility() {
+			if (isNaN(buttonDelay) || buttonDelay <= 0) {
+				revealWidget();
+				return 0;
+			}
+
+			window.setTimeout(revealWidget, buttonDelay * 1000);
+			return buttonDelay * 1000;
+		}
+
+		function maybeAutoOpen(revealDelayMs) {
+			var waitMs;
+
+			if (!config.autoOpenEnabled || hasHandledAutoOpen()) {
+				return;
+			}
+
+			if (!isNaN(autoOpenPages) && autoOpenPages > 1 && pageViews < autoOpenPages) {
+				return;
+			}
+
+			waitMs = Math.max(revealDelayMs, isNaN(autoOpenDelay) ? 0 : Math.max(0, autoOpenDelay) * 1000);
+
+			window.setTimeout(function () {
+				if (config.autoOpenNotification) {
+					widget.classList.add('has-notification');
+				} else if (!isOpen) {
+					setOpen(true);
+				}
+
+				markAutoOpenHandled();
+			}, waitMs);
+		}
+
+		toggleButton.addEventListener('click', function () {
+			var nextOpen = !isOpen;
+			setOpen(nextOpen);
+
+			if (nextOpen) {
+				sendTracking('icon_click', collectSourceData());
+			}
+		});
+
+		closeButton.addEventListener('click', function () {
 			setOpen(false);
 		});
-	});
 
-	document.addEventListener('click', function (event) {
-		if (!isOpen || widget.contains(event.target)) {
+		openButton.addEventListener('click', function (event) {
+			event.preventDefault();
+
+			if (config.optinRequired && optinInput && !optinInput.checked) {
+				updateOptinState();
+				return;
+			}
+
+			var sourceData = collectSourceData();
+			var pendingWindow = window.open('', '_blank', 'noopener,noreferrer');
+
+			widget.classList.add('is-loading');
+			openButton.disabled = true;
+
+			waitForTracking(sourceData).then(function (result) {
+				var targetUrl = config.whatsappUrl;
+
+				if (result && result.success && result.data && result.data.whatsappUrl) {
+					targetUrl = result.data.whatsappUrl;
+				}
+
+				openTargetWindow(pendingWindow, targetUrl);
+				widget.classList.remove('is-loading');
+				openButton.disabled = false;
+				updateOptinState();
+				setOpen(false);
+			});
+		});
+
+		document.addEventListener('click', function (event) {
+			if (!isOpen || widget.contains(event.target)) {
+				return;
+			}
+
+			setOpen(false);
+		});
+
+		document.addEventListener('keydown', function (event) {
+			if ('Escape' === event.key && isOpen) {
+				setOpen(false);
+			}
+		});
+
+		if (optinInput) {
+			updateOptinState();
+			optinInput.addEventListener('change', updateOptinState);
+		}
+
+		maybeAutoOpen(scheduleVisibility());
+
+		return true;
+	}
+
+	function bootstrap(attempt) {
+		if (initWidget() || attempt >= 10) {
 			return;
 		}
 
-		setOpen(false);
-	});
+		window.setTimeout(function () {
+			bootstrap(attempt + 1);
+		}, 250);
+	}
 
-	document.addEventListener('keydown', function (event) {
-		if ('Escape' === event.key && isOpen) {
-			setOpen(false);
-		}
-	});
+	if ('loading' === document.readyState) {
+		document.addEventListener('DOMContentLoaded', function () {
+			bootstrap(0);
+		}, { once: true });
+	} else {
+		bootstrap(0);
+	}
+
+	window.addEventListener('load', function () {
+		bootstrap(0);
+	}, { once: true });
 })();

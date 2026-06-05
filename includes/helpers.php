@@ -16,7 +16,30 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 function hj_whatsapp_tracker_get_default_settings() {
 	return array(
-		'phone_number'                => '905550879112',
+		'phone_number'                => '+90 555 087 91 12',
+		'message_template'            => "Hi *{SITE}*! I need more info about {TITLE} {URL}\n\n_Sent with Joinchat_",
+		'icon_style'                  => 'whatsapp',
+		'use_fixed_image'             => '0',
+		'fixed_image_url'             => '',
+		'tooltip_text'                => "\xF0\x9F\x92\xAC Need help?",
+		'position'                    => 'right',
+		'button_delay'                => '1',
+		'mobile_only'                 => '0',
+		'desktop_behavior'            => 'web',
+		'call_to_action'              => "Welcome to Healing Journey \xF0\x9F\x91\x8B\nHow can we help you today?",
+		'chat_rich'                   => '0',
+		'button_text'                 => 'Open chat',
+		'theme_color'                 => '#25d366',
+		'theme_text_color'            => 'white',
+		'theme_style'                 => 'light',
+		'header_mode'                 => 'logo',
+		'header_custom_text'          => 'Healing Journey',
+		'optin_text'                  => '',
+		'optin_required'              => '0',
+		'auto_open_enabled'           => '0',
+		'auto_open_delay'             => '10',
+		'auto_open_pages'             => '2',
+		'auto_open_notification'      => '0',
 		'zoho_api_domain'            => 'https://www.zohoapis.eu',
 		'zoho_access_token'          => '',
 		'zoho_refresh_token'         => '',
@@ -33,7 +56,8 @@ function hj_whatsapp_tracker_get_default_settings() {
  * @return array<string, string>
  */
 function hj_whatsapp_tracker_get_settings() {
-	$settings = get_option( HJ_WHATSAPP_TRACKER_OPTION, array() );
+	$option_name = defined( 'HJ_WHATSAPP_TRACKER_OPTION' ) ? HJ_WHATSAPP_TRACKER_OPTION : 'hj_whatsapp_tracker_settings';
+	$settings    = get_option( $option_name, array() );
 
 	if ( ! is_array( $settings ) ) {
 		$settings = array();
@@ -77,15 +101,93 @@ function hj_whatsapp_tracker_sanitize_phone( $phone ) {
 }
 
 /**
+ * Check whether a stored flag-like setting is truthy.
+ *
+ * @param mixed $value Raw value.
+ * @return bool
+ */
+function hj_whatsapp_tracker_is_truthy( $value ) {
+	if ( is_bool( $value ) ) {
+		return $value;
+	}
+
+	if ( is_numeric( $value ) ) {
+		return (int) $value > 0;
+	}
+
+	return in_array( strtolower( trim( (string) $value ) ), array( '1', 'true', 'yes', 'on' ), true );
+}
+
+/**
  * Build the target WhatsApp URL.
  *
  * @param string $phone Phone number.
+ * @param string $message Optional pre-filled message.
+ * @param string $target Preferred target platform.
  * @return string
  */
-function hj_whatsapp_tracker_build_whatsapp_url( $phone ) {
-	$phone = hj_whatsapp_tracker_sanitize_phone( $phone );
 
-	return 'https://web.whatsapp.com/send?phone=' . rawurlencode( $phone );
+function hj_whatsapp_tracker_build_whatsapp_url( $phone, $message = '', $target = 'web' ) {
+	$phone = hj_whatsapp_tracker_sanitize_phone( $phone );
+	$message = trim( (string) $message );
+	if ( empty( $phone ) ) {
+		return '';
+	}
+
+	$base_url = 'mobile' === $target ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/send';
+	$query    = array(
+		'phone' => $phone,
+	);
+
+	if ( '' !== $message ) {
+		$query['text'] = $message;
+	}
+
+	return add_query_arg( $query, $base_url );
+}
+
+/**
+ * Build the template variable map used in CTA and message templates.
+ *
+ * @param array $context Template context.
+ * @return array<string, string>
+ */
+function hj_whatsapp_tracker_get_template_vars( $context = array() ) {
+	$context    = is_array( $context ) ? $context : array();
+	$site_name  = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+	$home_url   = home_url( '/' );
+	$page_title = isset( $context['page_title'] ) ? sanitize_text_field( $context['page_title'] ) : wp_get_document_title();
+	$page_url   = isset( $context['page_url'] ) ? esc_url_raw( $context['page_url'] ) : home_url( add_query_arg( array(), $GLOBALS['wp']->request ?? '' ) );
+
+	if ( empty( $page_url ) && function_exists( 'home_url' ) ) {
+		$page_url = home_url( add_query_arg( array(), '' ) );
+	}
+
+	$page_url = $page_url ? $page_url : $home_url;
+
+	return array(
+		'{SITE}'  => $site_name,
+		'{TITLE}' => $page_title ? $page_title : $site_name,
+		'{HOME}'  => $home_url,
+		'{URL}'   => $page_url,
+		'{HREF}'  => sprintf( '<a href="%1$s">%1$s</a>', esc_url( $page_url ) ),
+	);
+}
+
+/**
+ * Replace the supported template variables.
+ *
+ * @param string $template Template text.
+ * @param array  $context Template context.
+ * @return string
+ */
+function hj_whatsapp_tracker_replace_template_vars( $template, $context = array() ) {
+	$template = (string) $template;
+	if ( '' === $template ) {
+		return '';
+	}
+
+	return strtr( $template, hj_whatsapp_tracker_get_template_vars( $context ) );
 }
 
 /**
@@ -222,7 +324,7 @@ function hj_whatsapp_tracker_get_zoho_accounts_url( $api_domain ) {
 
 	$scheme = ! empty( $parsed_url['scheme'] ) ? $parsed_url['scheme'] : 'https';
 	$host   = preg_replace( '/^www\./', '', $parsed_url['host'] );
-	$host   = preg_replace( '/^zohoapis\./', 'accounts.', $host );
+	$host   = preg_replace( '/^zohoapis\./', 'accounts.zoho.', $host );
 
 	return $scheme . '://' . $host;
 }

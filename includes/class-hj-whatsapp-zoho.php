@@ -262,7 +262,157 @@ class HJ_WhatsApp_Zoho {
 
 		$this->persist_setting( 'zoho_access_token', sanitize_textarea_field( $decoded['access_token'] ) );
 
+		if ( ! empty( $decoded['refresh_token'] ) ) {
+			$this->persist_setting( 'zoho_refresh_token', sanitize_textarea_field( $decoded['refresh_token'] ) );
+		}
+
 		return $this->settings['zoho_access_token'];
+	}
+
+	/**
+	 * Exchange a Zoho OAuth authorization code for tokens.
+	 *
+	 * @param string $authorization_code OAuth authorization code.
+	 * @param string $redirect_uri Redirect URI used during authorization.
+	 * @return array|WP_Error
+	 */
+	public function exchange_auth_code( $authorization_code, $redirect_uri ) {
+		$settings = $this->get_settings();
+
+		if ( empty( $settings['zoho_client_id'] ) || empty( $settings['zoho_client_secret'] ) ) {
+			return new WP_Error( 'hj_whatsapp_missing_oauth_credentials', 'Missing Zoho OAuth client credentials.' );
+		}
+
+		$token_endpoint = untrailingslashit( hj_whatsapp_tracker_get_zoho_accounts_url( $settings['zoho_api_domain'] ) ) . '/oauth/v2/token';
+
+		$response = wp_remote_post(
+			$token_endpoint,
+			array(
+				'timeout' => 20,
+				'body'    => array(
+					'grant_type'    => 'authorization_code',
+					'code'          => $authorization_code,
+					'client_id'     => $settings['zoho_client_id'],
+					'client_secret' => $settings['zoho_client_secret'],
+					'redirect_uri'  => $redirect_uri,
+				),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$body    = wp_remote_retrieve_body( $response );
+		$decoded = json_decode( $body, true );
+
+		if ( empty( $decoded['access_token'] ) ) {
+			return new WP_Error( 'hj_whatsapp_auth_code_exchange_failed', 'Zoho did not return an access token.', $decoded );
+		}
+
+		$this->persist_setting( 'zoho_access_token', sanitize_textarea_field( $decoded['access_token'] ) );
+
+		if ( ! empty( $decoded['refresh_token'] ) ) {
+			$this->persist_setting( 'zoho_refresh_token', sanitize_textarea_field( $decoded['refresh_token'] ) );
+		}
+
+		return $decoded;
+	}
+
+	/**
+	 * Return the current connection status for the Integration tab.
+	 *
+	 * @return array<string, string>
+	 */
+	public function get_connection_status() {
+		$settings = $this->get_settings();
+
+		if ( empty( $settings['zoho_api_domain'] ) ) {
+			return array(
+				'state'       => 'missing-domain',
+				'label'       => 'Missing API domain',
+				'description' => 'Set the Zoho CRM API domain before authenticating or testing the integration.',
+			);
+		}
+
+		if ( empty( $settings['zoho_access_token'] ) && empty( $settings['zoho_refresh_token'] ) ) {
+			return array(
+				'state'       => 'not-connected',
+				'label'       => 'Not connected',
+				'description' => 'Authenticate with Zoho CRM or paste existing tokens to connect this plugin.',
+			);
+		}
+
+		$endpoint = untrailingslashit( esc_url_raw( $settings['zoho_api_domain'] ) ) . '/crm/v2/org';
+		$result   = $this->get_json( $endpoint );
+
+		if ( is_wp_error( $result ) ) {
+			return array(
+				'state'       => 'error',
+				'label'       => 'Connection failed',
+				'description' => $result->get_error_message(),
+			);
+		}
+
+		$org_name = '';
+		if ( ! empty( $result['org'][0]['company_name'] ) ) {
+			$org_name = sanitize_text_field( $result['org'][0]['company_name'] );
+		}
+
+		return array(
+			'state'       => 'connected',
+			'label'       => 'Connected',
+			'description' => $org_name ? sprintf( 'Connected to Zoho CRM org: %s.', $org_name ) : 'Zoho CRM credentials are valid and the integration is connected.',
+		);
+	}
+
+	/**
+	 * Send a JSON GET request to Zoho CRM.
+	 *
+	 * @param string $url Endpoint URL.
+	 * @param bool   $allow_retry Whether token refresh retry is allowed.
+	 * @return array|WP_Error
+	 */
+	protected function get_json( $url, $allow_retry = true ) {
+		$token = $this->get_access_token();
+
+		if ( is_wp_error( $token ) ) {
+			return $token;
+		}
+
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 20,
+				'headers' => array(
+					'Authorization' => 'Zoho-oauthtoken ' . $token,
+				),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$status_code = (int) wp_remote_retrieve_response_code( $response );
+		$body        = wp_remote_retrieve_body( $response );
+		$decoded     = json_decode( $body, true );
+
+		if ( $allow_retry && $this->response_requires_token_refresh( $status_code, $decoded ) ) {
+			$refreshed_token = $this->refresh_access_token();
+
+			if ( is_wp_error( $refreshed_token ) ) {
+				return $refreshed_token;
+			}
+
+			return $this->get_json( $url, false );
+		}
+
+		if ( $status_code < 200 || $status_code >= 300 ) {
+			return new WP_Error( 'hj_whatsapp_zoho_get_error', 'Zoho CRM rejected the connection test request.', $decoded );
+		}
+
+		return is_array( $decoded ) ? $decoded : array();
 	}
 
 	/**
