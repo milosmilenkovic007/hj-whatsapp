@@ -10,6 +10,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Return the current default WhatsApp message template.
+ *
+ * @return string
+ */
+function hj_whatsapp_tracker_get_default_message_template() {
+	return 'Web Source: Healing Journey';
+}
+
+/**
+ * Return the legacy Joinchat-style default message template.
+ *
+ * @return string
+ */
+function hj_whatsapp_tracker_get_legacy_message_template() {
+	return "Hi *{SITE}*! I need more info about {TITLE} {URL}\n\n_Sent with Joinchat_";
+}
+
+/**
  * Return plugin default settings.
  *
  * @return array<string, string>
@@ -17,7 +35,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 function hj_whatsapp_tracker_get_default_settings() {
 	return array(
 		'phone_number'                => '+90 555 087 91 12',
-		'message_template'            => "Hi *{SITE}*! I need more info about {TITLE} {URL}\n\n_Sent with Joinchat_",
+		'message_template'            => hj_whatsapp_tracker_get_default_message_template(),
 		'icon_style'                  => 'whatsapp',
 		'use_fixed_image'             => '0',
 		'fixed_image_url'             => '',
@@ -63,7 +81,13 @@ function hj_whatsapp_tracker_get_settings() {
 		$settings = array();
 	}
 
-	return wp_parse_args( $settings, hj_whatsapp_tracker_get_default_settings() );
+	$settings = wp_parse_args( $settings, hj_whatsapp_tracker_get_default_settings() );
+
+	if ( hj_whatsapp_tracker_get_legacy_message_template() === (string) $settings['message_template'] ) {
+		$settings['message_template'] = hj_whatsapp_tracker_get_default_message_template();
+	}
+
+	return $settings;
 }
 
 /**

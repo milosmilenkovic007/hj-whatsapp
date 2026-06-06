@@ -103,7 +103,6 @@
 
 	function openTargetWindow(pendingWindow, targetUrl) {
 		if (pendingWindow && !pendingWindow.closed) {
-			pendingWindow.opener = null;
 			pendingWindow.location = targetUrl;
 			return;
 		}
@@ -240,7 +239,7 @@
 			}
 
 			var sourceData = collectSourceData();
-			var pendingWindow = window.open('', '_blank', 'noopener,noreferrer');
+			var pendingWindow = window.open('', '_blank');
 
 			widget.classList.add('is-loading');
 			openButton.disabled = true;
